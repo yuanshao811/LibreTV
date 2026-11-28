@@ -239,7 +239,16 @@ export function installFetchSSRFProtection(): void {
     if (!ctx || !ctx.active) {
       return originalFetch(input, init);
     }
+// Cloudflare Workers 不支持 Node.js undici 自定义 TLS Connector。
+// Workers 环境使用原生 fetch，避免传入不兼容的 dispatcher。
+const runtime = globalThis as unknown as {
+  WebSocketPair?: unknown;
+};
 
+if (typeof runtime.WebSocketPair !== 'undefined') {
+  const { dispatcher: _dispatcher, ...nativeInit } = init ?? {};
+  return originalFetch(input, nativeInit);
+}
     // 在受保护作用域内，如果未提供专属 dispatcher，自动注入安全专用的 Agent
     const agent = createSSRFAgent({ allowPrivate: ctx.allowPrivate });
     try {
